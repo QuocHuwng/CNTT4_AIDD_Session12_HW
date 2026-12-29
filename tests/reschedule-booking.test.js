@@ -87,3 +87,38 @@ test('từ chối đổi giờ khi dữ liệu không hợp lệ hoặc lịch k
   assert.equal(notFound.status, 404);
   assert.equal(notFound.body.error, 'Không tìm thấy lịch đặt');
 });
+
+test('từ chối đổi giờ lịch đã hủy', async () => {
+  assert.equal((await app.book({date: '2099-07-06', title: 'Lịch đã hủy'})).status, 201);
+  const target = (await app.listBookings()).find((item) => item.title === 'Lịch đã hủy');
+  assert.equal((await app.api(`/api/bookings/${target.id}/cancel`, 'PATCH', {scope: 'single'})).status, 200);
+
+  const response = await app.api(`/api/bookings/${target.id}/reschedule`, 'PATCH', {
+    date: '2099-07-07',
+    startTime: '14:00',
+    endTime: '15:00',
+  });
+  assert.equal(response.status, 409);
+  assert.equal(response.body.error, 'Không thể đổi giờ lịch đã hủy');
+
+  const unchanged = (await app.listBookings()).find((item) => item.id === target.id);
+  assert.equal(unchanged.status, 'cancelled');
+  assert.equal(unchanged.date, '2099-07-06');
+});
+
+test('từ chối đổi giờ lịch đã bắt đầu hoặc trong quá khứ', async () => {
+  assert.equal((await app.book({date: '2000-01-10', title: 'Lịch quá khứ', startTime: '09:00', endTime: '10:00'})).status, 201);
+  const target = (await app.listBookings()).find((item) => item.title === 'Lịch quá khứ');
+
+  const response = await app.api(`/api/bookings/${target.id}/reschedule`, 'PATCH', {
+    date: '2099-07-08',
+    startTime: '14:00',
+    endTime: '15:00',
+  });
+  assert.equal(response.status, 409);
+  assert.equal(response.body.error, 'Không thể đổi giờ lịch đã bắt đầu');
+
+  const unchanged = (await app.listBookings()).find((item) => item.id === target.id);
+  assert.equal(unchanged.date, '2000-01-10');
+  assert.equal(unchanged.startTime, '09:00');
+});
