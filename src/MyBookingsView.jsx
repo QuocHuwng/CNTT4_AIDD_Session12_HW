@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
 import {formatDateVN} from './date.js';
+import DateField from './DateField.jsx';
 
 export default function MyBookingsView() {
   const [bookings, setBookings] = useState([]);
@@ -7,6 +8,10 @@ export default function MyBookingsView() {
   const [error, setError] = useState('');
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [cancelling, setCancelling] = useState(false);
+  const [rescheduleTarget, setRescheduleTarget] = useState(null);
+  const [rescheduleForm, setRescheduleForm] = useState({date: '', startTime: '', endTime: ''});
+  const [rescheduleError, setRescheduleError] = useState('');
+  const [rescheduling, setRescheduling] = useState(false);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -53,6 +58,55 @@ export default function MyBookingsView() {
     }
   };
 
+  const openRescheduleModal = (booking) => {
+    setRescheduleTarget(booking);
+    setRescheduleForm({
+      date: booking.date,
+      startTime: booking.startTime,
+      endTime: booking.endTime,
+    });
+    setRescheduleError('');
+  };
+
+  const handleConfirmReschedule = async (event) => {
+    event.preventDefault();
+    if (!rescheduleTarget) return;
+    if (!rescheduleForm.date || !rescheduleForm.startTime || !rescheduleForm.endTime) {
+      setRescheduleError('Thông tin chưa hợp lệ');
+      return;
+    }
+    if (rescheduleForm.endTime <= rescheduleForm.startTime) {
+      setRescheduleError('Giờ kết thúc phải sau giờ bắt đầu');
+      return;
+    }
+    setRescheduling(true);
+    setRescheduleError('');
+    try {
+      const response = await fetch(`/api/bookings/${rescheduleTarget.id}/reschedule`, {
+        method: 'PATCH',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify(rescheduleForm),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setRescheduleError(result.error || 'Không thể đổi giờ lịch');
+        return;
+      }
+      setBookings((prev) =>
+        prev.map((item) =>
+          item.id === rescheduleTarget.id
+            ? {...item, date: result.date, startTime: result.startTime, endTime: result.endTime}
+            : item,
+        ),
+      );
+      setRescheduleTarget(null);
+    } catch {
+      setRescheduleError('Có lỗi xảy ra khi đổi giờ lịch');
+    } finally {
+      setRescheduling(false);
+    }
+  };
+
   return (
     <section className="page-section">
       <h1 className="page-title">Lịch của tôi</h1>
@@ -82,6 +136,13 @@ export default function MyBookingsView() {
                 </div>
                 {isBooked && (
                   <div className="card-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => openRescheduleModal(booking)}
+                    >
+                      Đổi giờ
+                    </button>
                     <button
                       type="button"
                       className="btn-cancel"
@@ -152,6 +213,77 @@ export default function MyBookingsView() {
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {rescheduleTarget && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => !rescheduling && setRescheduleTarget(null)}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reschedule-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="reschedule-dialog-title" className="modal-title">
+              Đổi giờ lịch
+            </h2>
+            <p className="modal-body">
+              {rescheduleTarget.title} · {rescheduleTarget.roomName}
+            </p>
+            <form onSubmit={handleConfirmReschedule} className="booking-form">
+              <div className="form-field">
+                <label className="field-label">Ngày mới</label>
+                <DateField
+                  value={rescheduleForm.date}
+                  onChange={(nextDate) => setRescheduleForm((prev) => ({...prev, date: nextDate}))}
+                  ariaLabel="Ngày mới"
+                />
+              </div>
+              <div className="form-row">
+                <div className="form-field">
+                  <label htmlFor="reschedule-start" className="field-label">Từ</label>
+                  <input
+                    id="reschedule-start"
+                    type="time"
+                    value={rescheduleForm.startTime}
+                    onChange={(event) =>
+                      setRescheduleForm((prev) => ({...prev, startTime: event.target.value}))
+                    }
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="reschedule-end" className="field-label">Đến</label>
+                  <input
+                    id="reschedule-end"
+                    type="time"
+                    value={rescheduleForm.endTime}
+                    onChange={(event) =>
+                      setRescheduleForm((prev) => ({...prev, endTime: event.target.value}))
+                    }
+                  />
+                </div>
+              </div>
+              {rescheduleError && <p className="feedback error">{rescheduleError}</p>}
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={rescheduling}
+                  onClick={() => setRescheduleTarget(null)}
+                >
+                  Quay lại
+                </button>
+                <button type="submit" className="btn-primary" disabled={rescheduling}>
+                  {rescheduling ? 'Đang lưu...' : 'Lưu giờ mới'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
