@@ -1,7 +1,7 @@
 # Bảng kiểm bản 0.2
 
 Link chạy: Chưa deploy lên mạng (môi trường chưa cấu hình/đăng nhập dịch vụ cloud hosting; chạy local tại `http://localhost:5191`)
-Commit gắn tag v0.2: xem `git rev-parse v0.2` sau khi hoàn tất commit phát hành
+Commit gắn tag v0.2: xem `git rev-parse v0.2`
 
 ## Đỏ rồi xanh
 
@@ -18,16 +18,23 @@ Commit gắn tag v0.2: xem `git rev-parse v0.2` sau khi hoàn tất commit phát
 
 ## Thử trên trình duyệt
 
-| Tiêu chí | Ở máy | Trên mạng |
+| Tiêu chí | Ở máy (`http://localhost:5191`) | Trên mạng |
 |---|---|---|
-| 1. Đổi giờ lịch hợp lệ thành công | Chưa kiểm & chụp ảnh được trên trình duyệt (bị chặn bởi `DevToolsActivePort` — Chrome remote debugging chưa bật) | Chưa có bản trên mạng |
-| 2. Từ chối đổi giờ lịch đã hủy / đã bắt đầu | Chưa kiểm & chụp ảnh được trên trình duyệt (bị chặn bởi `DevToolsActivePort`) | Chưa có bản trên mạng |
-| 3. Từ chối đổi giờ khi trùng khung giờ / giờ không hợp lệ | Chưa kiểm & chụp ảnh được trên trình duyệt (bị chặn bởi `DevToolsActivePort`) | Chưa có bản trên mạng |
-| 4. Hủy thao tác đổi giờ (`Quay lại`) & dữ liệu cũ | Chưa kiểm & chụp ảnh được trên trình duyệt (bị chặn bởi `DevToolsActivePort`) | Chưa có bản trên mạng |
+| 1. Đổi giờ lịch hợp lệ thành công | Đạt — Đổi lịch từ `10:00–11:00` sang `14:00–15:00` ngày `15/01/2027`, tải lại trang vẫn giữ nguyên (`browser-04-reschedule-persisted.png`); sang `Phòng họp` lọc `15/01/2027` thấy `Phòng Trúc` hiện `14:00–15:00 đã đặt`, khung `10:00–11:00` đã trống (`browser-05-rooms-slot-updated.png`) | Chưa deploy lên mạng |
+| 2. Từ chối đổi giờ lịch đã hủy / đã bắt đầu | Đạt — Bấm `Đổi giờ` trên `Họp nhóm tuần` (`14/12/2026`), bấm `Lưu giờ mới` hiện lỗi `Không thể đổi giờ lịch đã bắt đầu` (`browser-02-reject-started.png`); thẻ `Đã hủy` (`Lịch B`) không hiện nút `Đổi giờ` (`browser-06-cancelled-no-reschedule.png`) | Chưa deploy lên mạng |
+| 3. Từ chối đổi giờ khi trùng khung giờ / giờ không hợp lệ | Đạt — Tạo `Lịch A` (`09:00–10:00`) và `Lịch B` (`11:00–12:00`) ở `Phòng Sen` ngày `20/01/2027`, đổi `Lịch B` sang `09:30–10:30` hiện lỗi `Phòng đã có người đặt trong giờ này` (`browser-03-reject-conflict.png`) | Chưa deploy lên mạng |
+| 4. Hủy thao tác đổi giờ (`Quay lại`) & dữ liệu cũ | Đạt — Đổi giờ thử rồi bấm `Quay lại` giữ nguyên `10:00–11:00`; dữ liệu `v0.1` (`Họp nhóm tuần`, `Demo cho khách`, lịch mẫu ngày `15/01/2027`) còn nguyên trên `Lịch của tôi` (`browser-01-v01-data.png`) | Chưa deploy lên mạng |
+
+## Ảnh chụp minh chứng
+- `docs/evidence/browser-01-v01-data.png`
+- `docs/evidence/browser-02-reject-started.png`
+- `docs/evidence/browser-03-reject-conflict.png`
+- `docs/evidence/browser-04-reschedule-persisted.png`
+- `docs/evidence/browser-05-rooms-slot-updated.png`
+- `docs/evidence/browser-06-cancelled-no-reschedule.png`
 
 ## Dữ liệu từ bản 0.1
-- Đã chạy bản 0.1, khởi tạo `server/data.db` với dữ liệu seed (`Họp nhóm tuần`, `Demo cho khách`, `Phỏng vấn`) và tạo thêm bản ghi mẫu `Họp giữ dữ liệu v0.1` (`2027-01-15`, `10:00–11:00`, `Phòng Trúc`).
-- Bản 0.2 giữ nguyên schema và file `server/data.db`, không xóa hay ghi đè dữ liệu cũ.
+- Đã chạy bản 0.1, khởi tạo `server/data.db` với dữ liệu seed (`Họp nhóm tuần`, `Demo cho khách`, `Phỏng vấn`) và tạo thêm bản ghi mẫu ngày `2027-01-15` (`10:00–11:00`, `Phòng Trúc`). *(Lưu ý: khi thêm bản ghi từ PowerShell tiếng Việt có dấu bị chuyển thành `H?p gi? d? li?u v0.1`, dữ liệu ngày/giờ/phòng vẫn giữ nguyên qua bản 0.2 và thao tác đổi giờ bình thường.)*
 
 ## Cách quay lại bản 0.1
 ```bash
