@@ -217,6 +217,47 @@ createServer(async (request, response) => {
 
     return send(response, 200, {ok: true, id: bookingId, status: 'cancelled', cancelledIds});
   }
+
+  const rescheduleMatch = url.pathname.match(/^\/api\/bookings\/(\d+)\/reschedule$/);
+  if (request.method === 'PATCH' && rescheduleMatch) {
+    const bookingId = Number(rescheduleMatch[1]);
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    const {date, startTime, endTime} = raw.trim() ? JSON.parse(raw) : {};
+    const isValidDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+    if (!isValidDate || !startTime || !endTime || endTime <= startTime) {
+      return send(response, 400, {error: 'Thông tin chưa hợp lệ'});
+    }
+
+    const existing = db
+      .prepare('SELECT id, room_id AS roomId, status, date, start_time AS startTime, end_time AS endTime FROM bookings WHERE id = ?')
+      .get(bookingId);
+    if (!existing) return send(response, 404, {error: 'Không tìm thấy lịch đặt'});
+
+    const clash = db
+      .prepare(
+        "SELECT id FROM bookings WHERE room_id = ? AND date = ? AND status = 'booked' AND id != ? AND start_time < ? AND end_time > ?",
+      )
+      .get(existing.roomId, date, bookingId, endTime, startTime);
+    if (clash) return send(response, 409, {error: 'Phòng đã có người đặt trong giờ này'});
+
+    db.prepare('UPDATE bookings SET date = ?, start_time = ?, end_time = ? WHERE id = ?').run(
+      date,
+      startTime,
+      endTime,
+      bookingId,
+    );
+
+    return send(response, 200, {
+      ok: true,
+      id: bookingId,
+      date,
+      startTime,
+      endTime,
+      status: existing.status,
+    });
+  }
+
   if (url.pathname.startsWith('/api/')) {
     return send(response, 404, {error: 'Không tìm thấy'});
   }
