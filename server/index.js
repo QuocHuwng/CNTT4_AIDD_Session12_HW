@@ -233,6 +233,17 @@ createServer(async (request, response) => {
       .prepare('SELECT id, room_id AS roomId, status, date, start_time AS startTime, end_time AS endTime FROM bookings WHERE id = ?')
       .get(bookingId);
     if (!existing) return send(response, 404, {error: 'Không tìm thấy lịch đặt'});
+    if (existing.status === 'cancelled') {
+      return send(response, 409, {error: 'Không thể đổi giờ lịch đã hủy'});
+    }
+
+    const now = process.env.NOW_ISO ? new Date(process.env.NOW_ISO) : new Date();
+    const pad = (value) => String(value).padStart(2, '0');
+    const currentDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const currentTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    if (existing.date < currentDate || (existing.date === currentDate && existing.startTime <= currentTime)) {
+      return send(response, 409, {error: 'Không thể đổi giờ lịch đã bắt đầu'});
+    }
 
     const clash = db
       .prepare(
